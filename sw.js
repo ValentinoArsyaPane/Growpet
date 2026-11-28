@@ -1,10 +1,79 @@
-const C = 'growpet-v2';
-const A = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/data.js', 'js/scanner.js', 'js/photos.js', 'data/plant_types.json', 'data/pest_guides.json', 'data/config.json', 'manifest.webmanifest', 'icons/icon.svg'];
-self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(A))));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x))))));
-// Network-first agar perubahan kode langsung terlihat; cache dipakai saat offline
-self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request)));
+
+const C = 'growpet-v3';
+
+const A = [
+  './',
+  './index.html',
+  './css/style.css',
+  './js/app.js',
+  './js/data.js',
+  './js/scanner.js',
+  './js/photos.js',
+  './data/plant_types.json',
+  './data/pest_guides.json',
+  './data/config.json',
+  './manifest.webmanifest',
+  './icons/icon.svg'
+];
+
+// Install: simpan file aplikasi ke cache
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(C).then(cache => cache.addAll(A))
+  );
+
+  self.skipWaiting();
 });
-self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(clients.openWindow('./')); });
+
+// Activate: hapus cache versi lama
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(
+        keys
+          .filter(key => key.startsWith('growpet-') && key !== C)
+          .map(key => caches.delete(key))
+      )
+    )
+  );
+
+  self.clients.claim();
+});
+
+// Network first: ambil file terbaru dari GitHub
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+
+  event.respondWith(
+    fetch(event.request)
+      .then(response => {
+        if (response.ok) {
+          const copy = response.clone();
+
+          caches.open(C).then(cache => {
+            cache.put(event.request, copy);
+          });
+        }
+
+        return response;
+      })
+      .catch(async () => {
+        return await caches.match(event.request) ||
+          new Response('Koneksi internet tidak tersedia.', {
+            status: 503,
+            headers: {
+              'Content-Type': 'text/plain'
+            }
+          });
+      })
+  );
+});
+
+// Klik notifikasi
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+
+  event.waitUntil(
+    clients.openWindow('./')
+  );
+});
