@@ -1,4 +1,4 @@
-import * as D from './data.js';
+import * as D from './data.js?v=4';
 import * as S from './scanner.js';
 
 const $ = s => document.querySelector(s), v = $('#view');
